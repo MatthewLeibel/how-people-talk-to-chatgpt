@@ -48,14 +48,15 @@ GOON = rx(r"^(?:please |ok |okay |yes |yes,? please )?(?:continue|go on|keep goi
 STORY = rx(r"\b(?:tell|write|make|create|give|generate|compose|do|sing)\b[^.\n]{0,60}\b(?:story|stories|poem|poems|joke|jokes|song|songs|lyrics|rap|haiku|limerick|fan-?fic\w*|tale|riddles?|puns?|sonnet|chapter|scene|episode)\b")
 PERSON = rx(r"\b(?:how (?:are|r) (?:you|u)(?= doing| today| feeling| now|$|[?!.,])|how'?s it going|how was your|how do you feel|what'?s up|what is your name|what'?s your name|do you (?:have (?:feelings|emotions|a name|friends|a soul|consciousness|dreams)|feel (?:anything|pain|sad|happy|lonely|emotions?|love)|love me|like me|dream|sleep|get (?:tired|bored|lonely|sad))|are you (?:human|alive|conscious|sentient|real|a (?:human|person|robot|bot|girl|boy|man|woman)|ok|okay|happy|sad|lonely|tired|bored|there|mad|angry)"
             r"|i love you|love you|i miss(?:ed)? you|good ?night|see you|goodbye|bye bye|be my (?:friend|girlfriend|boyfriend)|you'?re (?:my friend|the best|so (?:smart|sweet|kind|funny|cute)))\b|^(?:bye|gn|sup)$")
-LIFE = rx(r"\b(?:should i|what should i do|what do i do|am i (?:wrong|overreacting|too|right|the)|i feel|i'?m feeling|my (?:boyfriend|girlfriend|husband|wife|ex|crush|partner|mom|mum|dad|mother|father|boss|roommate|best friend|marriage|relationship|anxiety|depression))\b")
+MINE = rx(r"\bmy (?:(?:best|new|old|little|older|younger|ex|late|dear) )?(?:boyfriend|girlfriend|husband|wife|ex|crush|partner|mom|mum|mommy|dad|daddy|mother|father|parents|boss|manager|roommate|friends?|sister|brother|son|daughter|kids?|child|children|baby|grandma|grandpa|grandmother|grandfather|cousin|uncle|aunt|niece|nephew|neighbou?rs?|teacher|dog|cat|puppy|kitten)\b")
+ROLE = rx(r"\b(?:(?:act|acting|behave|respond|reply|answer|write|work) (?:as|like) (?:a|an|my|the|if you)\b|you are (?:a|an|my|the|now|going to|acting)\b|you'?re (?:a|an|my|now) |pretend (?:to be|you|that you)|imagine (?:you are|you'?re|that you are)|(?:take|play|assume) (?:on )?the role|i want you to (?:act|be|become))")
 SHORTER = rx(r"\b(?:shorter|shorten|too long|more concise|make it short|briefer|less words|fewer words|cut (?:it|this) down|in (?:one|1|a) (?:sentence|line))\b")
 BRO = rx(r"(?:^|[,.!?] ?| )(?:bro|bruh|dude|buddy|my friend|mate|homie|sir|boss|honey|darling|sweetie|babe|chatgpt|chat ?gpt|gpt|chat)(?:$|[,.!?])")
 ASKS = rx(r"^(?:what|why|how|who|when|where|which|whose|is|are|was|were|do|does|did|can|could|would|will|should|has|have|am)\b")
 FOOD = rx(r"\b(?:recipes?|cook(?:ing)?|bake|dinner|lunch|breakfast|meal|calories|ingredients)\b")
 
-NAMES = ["please", "thanks", "sorry", "hello", "wrong", "sure", "go_on", "one_word", "capitals", "emoji", "story", "person", "life", "shorter",
-         "name", "no_question_mark", "lower_start", "food", "question", "long", "no_marks"]
+NAMES = ["please", "thanks", "sorry", "hello", "wrong", "sure", "go_on", "one_word", "capitals", "emoji", "story", "person", "mine", "shorter",
+         "name", "no_question_mark", "lower_start", "food", "question", "long", "no_marks", "role"]
 BIT = {n: 1 << i for i, n in enumerate(NAMES)}
 
 
@@ -86,7 +87,7 @@ def habits(text, turn):
     if len(w) == 1 and len(f) <= 24 and re.search(r"[a-z]", f):
         m |= BIT["one_word"]
     letters = NOTLETTER.sub("", t)
-    if len(w) >= 3 and len(letters) >= 10 and letters.isupper():
+    if len(w) >= 3 and len(letters) >= 10 and letters.isupper() and not foreign and len(letters) >= .7 * len(re.sub(r"\s", "", t)):
         m |= BIT["capitals"]
     if EMOJI.search(t):
         m |= BIT["emoji"]
@@ -94,8 +95,10 @@ def habits(text, turn):
         m |= BIT["story"]
     if small and len(w) <= 12 and not foreign and not asked and not re.search(r"\bline\b|\bsong\b|\btitle\b|\bmean", f) and PERSON.search(f):
         m |= BIT["person"]
-    if LIFE.search(f):
-        m |= BIT["life"]
+    if MINE.search(f):
+        m |= BIT["mine"]
+    if ROLE.search(f):
+        m |= BIT["role"]
     if turn and small and SHORTER.search(f):
         m |= BIT["shorter"]
     if small and BRO.search(f):

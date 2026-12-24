@@ -57,6 +57,12 @@ class Rules(unittest.TestCase):
         self.yes("person", "how are you today", "do you have feelings?", "I love you", "good night")
         self.no("person", "how are you supposed to boil an egg for a very long time when the whole kitchen is on fire and there is nobody at home to help you out", "tell me a story", "How are you developing yourself and others", "write a good night message")
 
+    def test_role_and_mine(self):
+        self.yes("role", "Act as a lawyer", "You are a helpful teacher", "I want you to act as my coach", "pretend you are a pirate")
+        self.no("role", "what are you", "you are wrong", "how do I act as treasurer")
+        self.yes("mine", "my wife is angry", "write a card for my best friend", "my dog is sick")
+        self.no("mine", "my code is broken", "her husband left")
+
     def test_story(self):
         self.yes("story", "tell me a joke", "write a short poem about my cat")
         self.no("story", "the story of my life", "write an email")

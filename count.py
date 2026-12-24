@@ -23,8 +23,14 @@ from places import zone_of
 
 URL = "https://huggingface.co/datasets/allenai/WildChat-4.8M/resolve/main/data/train-{:05d}-of-00086.parquet"
 ROBOT = re.compile(r"^\s*(?:User|Assistant|System|Human|AI|Bot)\s?:", re.I)      # another program's wrapping around the words
+ROUTINE = {"hi, how are you", "say this is a test", "test", "hello, how are you"}      # what programs send to see whether the site is up
 BROWSER = re.compile(r"Mozilla/5\.0 \((?:Windows|Macintosh|X11|iPhone|iPad|Linux; Android)")
 KEEP = 20                      # the last messages kept per person and quarter: every number is taken from equal windows
+
+
+def browser(ua):
+    """The kind of browser without its version, which changes every few weeks."""
+    return re.sub(r"[\d._]+", "", ua or "")
 
 
 def h64(s):
@@ -62,6 +68,7 @@ def chats(path):
 def read(path, salt, samples=0, seed=1):
     people = collections.defaultdict(list)      # (person, quarter) -> messages
     said, first = collections.defaultdict(set), collections.defaultdict(set)
+    opens, sizes = collections.defaultdict(set), collections.Counter()
     seen = collections.Counter()
     pick = {n: [] for n in NAMES}
     rnd = random.Random(seed)
@@ -82,7 +89,7 @@ def read(path, salt, samples=0, seed=1):
         if ROBOT.match(me["content"] or ""):
             continue
         seen["typed by a person"] += 1
-        who = h64(f"{salt}|{me['hashed_ip']}|{head.get('user-agent')}|{head.get('accept-language')}")
+        who = h64(f"{salt}|{me['hashed_ip']}|{browser(head.get('user-agent'))}|{head.get('accept-language')}")
         place = zone_of(me.get("country"), me.get("state"))
         turn = 0
         for i, m in enumerate(conv):
@@ -103,6 +110,14 @@ def read(path, salt, samples=0, seed=1):
                 WINDOWS[who].append((int(when.timestamp()), turn, text[:90]))
             if len(f) <= 40 and f and len(f.split()) <= 6:
                 (said if turn else first)[f].add(who)
+            if not turn and f not in ROUTINE:
+                w = f.replace(",", "").split()
+                opens[" ".join(w[:1])[:24]].add(who)
+                if len(w) > 1:
+                    opens[" ".join(w[:2])[:30]].add(who)
+                    if len(w) > 2:
+                        opens[" ".join(w[:3])[:40]].add(who)
+                sizes[min(len(text), 5000) // 10 * 10] += 1
             if samples:
                 for n in NAMES:
                     if b & BIT[n]:
@@ -113,7 +128,7 @@ def read(path, salt, samples=0, seed=1):
                         elif rnd.random() < samples / k[n]:
                             pick[n][rnd.randrange(samples)] = s
             turn += 1
-    return people, said, first, seen, pick, k
+    return people, said, first, seen, pick, k, opens, sizes
 
 
 WINDOWS = collections.defaultdict(list)     # filled only when samples are read by hand
@@ -136,7 +151,7 @@ def main():
         t0 = time.time()
         p = fetch(part, out)
         t1 = time.time()
-        people, said, first, seen, pick, k = read(p, o.salt, 45 if o.samples else 0)
+        people, said, first, seen, pick, k, _, _ = read(p, o.salt, 70 if o.samples else 0)
         rows = [(who, q, *m, i) for (who, q), ms in people.items() for i, m in enumerate(sorted(ms, key=lambda m: m[:2])[-KEEP:])]
         cols = ["who", "quarter", "at", "turn", "habits", "same", "letters", "hour", "country", "state", "start", "n"]
         many = [(who, q, len(ms)) for (who, q), ms in people.items()]

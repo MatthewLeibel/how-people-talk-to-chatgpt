@@ -17,16 +17,17 @@ from count import fetch, read
 from habits import BIT, NAMES
 
 NIGHT = 1 << len(NAMES)
-ALL = NAMES + ["night"]
-BITS = {**BIT, "night": NIGHT}
+POLITE = NIGHT << 1
+ALL = NAMES + ["night", "polite"]
+BITS = {**BIT, "night": NIGHT, "polite": POLITE}
 
 
 def one(job):
     part, folder = job
     p = fetch(part, folder)
-    people, said, first, seen, _, _ = read(p, "x")
+    people, said, first, seen, _, _, opens, sizes = read(p, "x")
     p.unlink()
-    return part, {k: sorted(v)[-60:] for k, v in people.items()}, {k: v for k, v in said.items() if len(v) > 1}, {k: v for k, v in first.items() if len(v) > 1}, dict(seen)
+    return part, {k: sorted(v)[-60:] for k, v in people.items()}, {k: v for k, v in said.items() if len(v) > 1}, {k: v for k, v in first.items() if len(v) > 1}, dict(seen), {k: v for k, v in opens.items() if len(v) > 4}, dict(sizes)
 
 
 def window(ms, size):
@@ -52,6 +53,8 @@ def shown(ws):
     b = 0
     for m in ws:
         b |= m[2]
+        if m[2] & (BIT["please"] | BIT["thanks"]):
+            b |= POLITE
         if m[5] < 5:
             b |= NIGHT
     return b
@@ -77,15 +80,19 @@ def main():
     tmp = pathlib.Path("files")
     tmp.mkdir(exist_ok=True)
     people, said, first, seen = collections.defaultdict(list), collections.defaultdict(set), collections.defaultdict(set), collections.Counter()
+    opens, sizes = collections.defaultdict(set), collections.Counter()
     t0 = time.time()
     with multiprocessing.get_context("spawn").Pool(o.workers) as pool:
-        for part, p, s, f, n in pool.imap_unordered(one, [(k, str(tmp)) for k in range(lo, hi + 1)]):
+        for part, p, s, f, n, op, sz in pool.imap_unordered(one, [(k, str(tmp)) for k in range(lo, hi + 1)]):
             for k, v in p.items():
                 people[k] = sorted(people[k] + v)[-60:]
             for k, v in s.items():
                 said[k] |= v
             for k, v in f.items():
                 first[k] |= v
+            for k, v in op.items():
+                opens[k] |= v
+            sizes.update(sz)
             seen.update(n)
             print(part, n, "people so far", len(people), round(time.time() - t0), "s", flush=True)
     last = {}                                   # one window per person: the newest three months in which they wrote enough
@@ -121,7 +128,12 @@ def main():
     # what is typed most, counted in different people, and only what at least 100 of them typed
     res["replies"] = [[k, len(v)] for k, v in sorted(said.items(), key=lambda x: -len(x[1])) if len(v) >= 100]
     res["first messages"] = [[k, len(v)] for k, v in sorted(first.items(), key=lambda x: -len(x[1])) if len(v) >= 100]
+    blind = collections.Counter((m[6], m[7]) for v in people.values() for m in v[-1:] if m[5] == 255)
+    res["clock unknown"] = [[c, s, n] for (c, s), n in blind.most_common(80)]
     (out / "counts.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
+    res["openings"] = [[k, len(v)] for k, v in sorted(opens.items(), key=lambda x: -len(x[1])) if len(v) >= 300]
+    res["openers"] = len({w for v in opens.values() for w in v})
+    res["first message letters"] = dict(sorted(sizes.items()))
     n = res["window20"]["all"].get("people", 0)
     print(n, "people with 20 messages")
     for name in ALL:
