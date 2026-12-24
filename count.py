@@ -68,7 +68,6 @@ def chats(path):
 def read(path, salt, samples=0, seed=1):
     people = collections.defaultdict(list)      # (person, quarter) -> messages
     said, first = collections.defaultdict(set), collections.defaultdict(set)
-    opens, sizes = collections.defaultdict(set), collections.Counter()
     seen = collections.Counter()
     pick = {n: [] for n in NAMES}
     rnd = random.Random(seed)
@@ -105,19 +104,11 @@ def read(path, salt, samples=0, seed=1):
             seen["messages"] += 1
             hour = when.replace(tzinfo=UTC).astimezone(place[1]).hour if place[1] else 255
             people[(who, when.year * 10 + (when.month + 2) // 3)].append(
-                (int(when.timestamp()), turn, b, h64(f), min(len(text), 1 << 30), hour, me.get("country") or "", me.get("state") or "", h64(f[:40])))
+                (int(when.timestamp()), turn, b, h64(f), min(len(text), 1 << 30), hour, me.get("country") or "", me.get("state") or "", h64(f[:40]), "" if turn else " ".join(f.replace(",", " ").split()[:3])[:40]))
             if samples:
                 WORDS[(int(when.timestamp()), turn, h64(f))] = text[:260]
             if len(f) <= 40 and f and len(f.split()) <= 6:
                 (said if turn else first)[f].add(who)
-            if not turn and f not in ROUTINE:
-                w = f.replace(",", "").split()
-                opens[" ".join(w[:1])[:24]].add(who)
-                if len(w) > 1:
-                    opens[" ".join(w[:2])[:30]].add(who)
-                    if len(w) > 2:
-                        opens[" ".join(w[:3])[:40]].add(who)
-                sizes[min(len(text), 5000) // 10 * 10] += 1
             if samples:
                 for n in NAMES:
                     if b & BIT[n]:
@@ -128,7 +119,7 @@ def read(path, salt, samples=0, seed=1):
                         elif rnd.random() < samples / k[n]:
                             pick[n][rnd.randrange(samples)] = s
             turn += 1
-    return people, said, first, seen, pick, k, opens, sizes
+    return people, said, first, seen, pick, k
 
 
 WORDS = {}                                  # filled only when a sample is read by hand
@@ -151,9 +142,9 @@ def main():
         t0 = time.time()
         p = fetch(part, out)
         t1 = time.time()
-        people, said, first, seen, pick, k, _, _ = read(p, o.salt, 70 if o.samples else 0)
+        people, said, first, seen, pick, k = read(p, o.salt, 70 if o.samples else 0)
         rows = [(who, q, *m, i) for (who, q), ms in people.items() for i, m in enumerate(sorted(ms, key=lambda m: m[:2])[-KEEP:])]
-        cols = ["who", "quarter", "at", "turn", "habits", "same", "letters", "hour", "country", "state", "start", "n"]
+        cols = ["who", "quarter", "at", "turn", "habits", "same", "letters", "hour", "country", "state", "start", "opening", "n"]
         many = [(who, q, len(ms)) for (who, q), ms in people.items()]
         pq.write_table(pa.table({c: pa.array([r[i] for r in rows]) for i, c in enumerate(cols)}), out / f"messages-{part:05d}.parquet", compression="zstd")
         pq.write_table(pa.table({"who": [r[0] for r in many], "quarter": [r[1] for r in many], "sent": [r[2] for r in many]}), out / f"people-{part:05d}.parquet", compression="zstd")
