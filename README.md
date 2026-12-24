@@ -4,6 +4,8 @@ How many people say please to ChatGPT? Who says sorry? Who writes at three in th
 
 **[Take the one-minute test: are you normal with ChatGPT?](https://getramenai.com/normal/)** It compares your ten answers with these 6,370 people.
 
+**[Read all the numbers](https://getramenai.com/what-people-type-into-chatgpt/)**: the most common replies, how a chat begins, politeness by country and by year, the busiest hour.
+
 ## What came out
 
 6,370 people, the last 20 messages of each. This many did it at least once:
