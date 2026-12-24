@@ -131,10 +131,10 @@ def main():
     res["first messages"] = [[k, len(v)] for k, v in sorted(first.items(), key=lambda x: -len(x[1])) if len(v) >= 100]
     blind = collections.Counter((m[6], m[7]) for v in people.values() for m in v[-1:] if m[5] == 255)
     res["clock unknown"] = [[c, s, n] for (c, s), n in blind.most_common(80)]
-    (out / "counts.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
     res["openings"] = [[k, len(v)] for k, v in sorted(opens.items(), key=lambda x: -len(x[1])) if len(v) >= 300]
     res["openers"] = len({w for v in opens.values() for w in v})
     res["first message letters"] = dict(sorted(sizes.items()))
+    (out / "counts.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
     n = res["window20"]["all"].get("people", 0)
     print(n, "people with 20 messages")
     for name in ALL:
