@@ -107,7 +107,7 @@ def read(path, salt, samples=0, seed=1):
             people[(who, when.year * 10 + (when.month + 2) // 3)].append(
                 (int(when.timestamp()), turn, b, h64(f), min(len(text), 1 << 30), hour, me.get("country") or "", me.get("state") or "", h64(f[:40])))
             if samples:
-                WINDOWS[who].append((int(when.timestamp()), turn, text[:90]))
+                WORDS[(int(when.timestamp()), turn, h64(f))] = text[:260]
             if len(f) <= 40 and f and len(f.split()) <= 6:
                 (said if turn else first)[f].add(who)
             if not turn and f not in ROUTINE:
@@ -131,7 +131,7 @@ def read(path, salt, samples=0, seed=1):
     return people, said, first, seen, pick, k, opens, sizes
 
 
-WINDOWS = collections.defaultdict(list)     # filled only when samples are read by hand
+WORDS = {}                                  # filled only when a sample is read by hand
 
 
 from zoneinfo import ZoneInfo  # noqa: E402
@@ -161,8 +161,7 @@ def main():
         pq.write_table(pa.table({"text": [w[0] for w in words], "later": [w[1] for w in words], "people": [w[2] for w in words]}), out / f"words-{part:05d}.parquet", compression="zstd")
         (out / f"seen-{part:05d}.json").write_text(json.dumps(seen))
         if o.samples:
-            pathlib.Path(o.samples).write_text(json.dumps({"pick": pick, "hits": k, "seen": seen,
-                "chats": [sorted(v)[-20:] for v in list(WINDOWS.values()) if len(v) >= 20][:60]}, ensure_ascii=False))
+            pathlib.Path(o.samples).write_text(json.dumps({"pick": pick, "hits": k, "seen": seen}, ensure_ascii=False))
         p.unlink()
         print(part, dict(seen), "kept", len(rows), "messages of", len({r[0] for r in many}), "people | download", round(t1 - t0), "s, read", round(time.time() - t1), "s", flush=True)
 

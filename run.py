@@ -13,7 +13,6 @@ import pathlib
 import statistics
 import time
 
-from count import fetch, read
 from habits import BIT, NAMES
 
 NIGHT = 1 << len(NAMES)
@@ -23,6 +22,7 @@ BITS = {**BIT, "night": NIGHT, "polite": POLITE}
 
 
 def one(job):
+    from count import fetch, read
     part, folder = job
     p = fetch(part, folder)
     people, said, first, seen, _, _, opens, sizes = read(p, "x")
@@ -123,8 +123,9 @@ def main():
             res["how often"] = {n: dict(sorted(collections.Counter(sum(1 for m in w if m[2] & BIT[n]) for w in ws).items())) for n in NAMES}
             if o.quiz:
                 q = o.quiz.split(",")
-                c = collections.Counter(sum((1 << i) for i, n in enumerate(q) if shown(w) & BITS[n]) for w in ws)
-                (out / "quiz.json").write_text(json.dumps({"habits": q, "people": len(ws), "same": dict(sorted(c.items()))}))
+                clock = [w for w in ws if all(m[5] < 24 for m in w)]        # only people whose clock is known: one question is about the night
+                c = collections.Counter(sum((1 << i) for i, n in enumerate(q) if shown(w) & BITS[n]) for w in clock)
+                (out / "quiz.json").write_text(json.dumps({"habits": q, "people": len(clock), "share": {n: round(sum(1 for w in clock if shown(w) & BITS[n]) / len(clock), 4) for n in q}, "same": dict(sorted(c.items()))}))
     # what is typed most, counted in different people, and only what at least 100 of them typed
     res["replies"] = [[k, len(v)] for k, v in sorted(said.items(), key=lambda x: -len(x[1])) if len(v) >= 100]
     res["first messages"] = [[k, len(v)] for k, v in sorted(first.items(), key=lambda x: -len(x[1])) if len(v) >= 100]
