@@ -2,7 +2,8 @@
 
     python run.py --out results [--parts 0-85] [--workers 4] [--quiz please,thanks,...]
 
-A person: the same scrambled address, the same browser, the same language setting, in the same three months.
+A person: the same scrambled address, the same kind of browser, the same language setting, in the same three months.
+People whose address changes are put back together when they begin a long message the same way (one_person).
 A window: the last 20 different messages of one person. One window per person, so nobody counts twice.
 """
 import argparse
@@ -34,7 +35,7 @@ def window(ms, size):
     """The last `size` different messages, or nothing when they are too few or look like a program's work."""
     out, had = [], set()
     for m in sorted(ms, key=lambda m: m[:2], reverse=True):
-        # (at, turn, habits, same, letters, hour, country, state, start, opening)
+        # (at, turn, habits, same, letters, hour, country, state, start, opening, kind)
         if m[4] > 12 and m[3] in had:       # a click on "try again" sends the same words twice; short replies may repeat
             continue
         had.add(m[3])
@@ -48,6 +49,27 @@ def window(ms, size):
     if any(m[5] > 23 for m in out):         # their clock is not known, and one habit is about the night
         return None
     return out
+
+
+def one_person(people, whos):
+    """Some people come back with a new address every day. Same place, same kind of browser, same language setting and the same
+    beginning of a long message: that is one person, however many addresses. Gives every key the key it belongs to."""
+    up = {}
+
+    def top(x):
+        while up.get(x, x) != x:
+            up[x] = up.get(up[x], up[x])
+            x = up[x]
+        return x
+    first = {}
+    for (who, _), ms in people.items():
+        if who in whos:
+            for m in ms:
+                if m[4] > 40:
+                    a, b = top(who), top(first.setdefault((m[6], m[7], m[10], m[8]), who))
+                    if a != b:
+                        up[a] = b
+    return {w: top(w) for w in whos}
 
 
 def shown(ws):
@@ -101,8 +123,13 @@ def main():
             w = window(ms, size)
             if w and (who not in last or last[who][0] < q):
                 last[who] = (q, w)
-        ws = [w for _, w in last.values()]
-        qs = {id(w): q for q, w in last.values()}
+        own, best = one_person(people, set(last)), {}
+        for who, (q, w) in last.items():
+            if own[who] not in best or best[own[who]][0] < q:
+                best[own[who]] = (q, w)
+        res.setdefault("addresses that were one person", {})[size] = [len(last), len(best)]
+        ws = [w for _, w in best.values()]
+        qs = {id(w): q for q, w in best.values()}
         res[f"window{size}"] = {
             "all": table(ws).get("all", {}),
             "year": table(ws, lambda w: qs[id(w)] // 10),
