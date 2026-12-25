@@ -51,6 +51,19 @@ Someone who said please **or** thank you: 29.3 in 100. In a [survey by Future](h
 
 A new chat most often begins with "what is" (604), "write a" (481), "how to" (470), "can you" (404), out of 5,751 people who began one.
 
+### Who wishes ChatGPT a merry Christmas?
+
+Four people. 13,235 wrote to it between 18 December and 7 January, in the winters of 2023 and 2024, in any language. 119 of them had it write, translate or correct a holiday wish:
+
+| the wish was for | people |
+|---|---:|
+| customers, colleagues and other work | 46 |
+| family, friends and love | 30 |
+| everybody, or they didn't say | 30 |
+| teachers, neighbours, fans and others | 13 |
+
+`python holidays.py` finds the 191 people who wrote about a wish. Claude, an AI, then read them one by one and sorted them; nobody has checked that a second time. The ids of the chats are in [`results/holidays.json`](results/holidays.json), so anybody can. (And if you'd rather have a wish delivered: [a goldfish with a three-second memory does that](https://getramenai.com/wish/).)
+
 ### Who says please?
 
 Countries with at least 160 people. With so few, 7 points up or down can be chance.
