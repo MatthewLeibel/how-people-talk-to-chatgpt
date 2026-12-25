@@ -56,7 +56,7 @@ def one(part):
         first = flat(me["content"] or "")
         people[who, winter].add(h64(first[:40]) if len(first) > 40 else 0)
         said = [m["content"] or "" for m in conv if m["role"] == "user"]
-        if any(DAY.search(x[:1500]) for x in said) and any(WISH.search(" ".join(m["content"][:420].split())) for m in conv[:12] if m["role"] == "user" and m["content"]):
+        if any(DAY.search(x[:1500]) for x in said) and any(WISH.search(" ".join(m["content"][:420].split())) for m in conv[:16] if m["role"] == "user" and m["content"]):
             wishes[who].append(row["conversation_hash"])
     p.unlink()
     return dict(people), dict(wishes)
